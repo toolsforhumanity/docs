@@ -94,19 +94,23 @@ Process referral codes when new users sign up:
 
 ```typescript
 // On app initialization
-function handleReferral() {
+async function handleReferral() {
   const urlParams = new URLSearchParams(window.location.search);
   const refCode = urlParams.get("code");
 
   if (refCode && !currentUser.referredBy) {
     // Credit the referrer
-    fetch("/api/process-referral", {
+    const response = await fetch("/api/process-referral", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         referrerCode: refCode,
       }),
     });
+
+    if (!response.ok) {
+      throw new Error("Referral could not be processed");
+    }
   }
 }
 ```

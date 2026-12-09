@@ -8,7 +8,7 @@ Quick Actions let you link to specific chat features.
 Url follows the schema below.
 
 ```
-https://worldcoin.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741
+https://world.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741
 ```
 
 <div className="flex justify-between items-start">
@@ -17,7 +17,7 @@ https://worldcoin.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741
     <ParamField path="username" type="string" required>
       The username of the recipient you want to chat with. You can resolve a
       username using the user's [wallet
-      address](/mini-apps/reference/address-book).
+      address](/mini-apps/reference/usernames).
     </ParamField>
     <ParamField path="message" type="string">
       Predefined message text to include in the draft chat.
@@ -57,20 +57,22 @@ function getWorldChatDeeplinkUrl({
 }: {
   username: string;
   message?: string;
-  pay?: string | number;
-  request?: string | number;
+  pay?: string | number | boolean;
+  request?: string | number | boolean;
 }) {
   let path = `/${encodeURIComponent(username)}/draft`;
+  const hasPay = pay !== undefined && pay !== false;
+  const hasRequest = request !== undefined && request !== false;
 
   if (message) {
     path += `?message=${encodeURIComponent(message)}`;
-  } else if (pay !== undefined) {
+  } else if (hasPay) {
     if (pay === "true" || pay === true) {
       path += `?pay`;
     } else {
       path += `?pay=${encodeURIComponent(String(pay))}`; // Pay with amount
     }
-  } else if (request !== undefined) {
+  } else if (hasRequest) {
     if (request === "true" || request === true) {
       path += `?request`;
     } else {
@@ -79,7 +81,7 @@ function getWorldChatDeeplinkUrl({
   }
 
   const encodedPath = encodeURIComponent(path);
-  return `https://worldcoin.org/mini-app?app_id=${WORLD_CHAT_APP_ID}&path=${encodedPath}`;
+  return `https://world.org/mini-app?app_id=${WORLD_CHAT_APP_ID}&path=${encodedPath}`;
 }
 
 // Create a chat with predefined message
@@ -121,19 +123,6 @@ console.log(
     request: 10,
   })
 );
-```
-
-### Example output links
-
-```
-// Message draft
-https://worldcoin.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741&path=%2Fjohndoe%2Fdraft%3Fmessage%3DHello
-
-// Payment draft with amount
-https://worldcoin.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741&path=%2Fjohndoe%2Fdraft%3Fpay%3D5.25
-
-// Request draft with amount
-https://worldcoin.org/mini-app?app_id=app_e293fcd0565f45ca296aa317212d8741&path=%2Fjohndoe%2Fdraft%3Frequest%3D10
 ```
 
 ### Appendix

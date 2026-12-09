@@ -26,7 +26,9 @@ For ERC-20 token transfers, standard `approve()` calls work, but Permit2 is reco
 
 The [Sign Message command](/mini-apps/commands/sign-message) prompts the user to cryptographically sign an arbitrary message using
 their wallet's private key. When you call the command (for example, `await MiniKit.signMessage({ message: "Hello" })`), World App generates a standardized payload that may include a nonce, timestamp, and other context to prevent replay attacks.
-The user's wallet then signs this message using ECDSA, producing a signature that proves the user controls the wallet, all without exposing the private key.
+The user's wallet then signs this message without exposing the private key. Verify
+the result with EIP-1271 for World App smart accounts and ECDSA for externally
+owned accounts.
 This signed message can be sent back to your backend for verification, ensuring the integrity of user actions and serving as secure off-chain authorization for various operations.
 
 ## Can I use the simulator to test transactions on mini apps?

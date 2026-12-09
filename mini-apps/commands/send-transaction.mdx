@@ -12,7 +12,8 @@ description: "Send one or more World Chain transactions using the unified MiniKi
 ## Permit2 Allowance Transfers (Recommended)
 
 [Allowance transfers](https://docs.uniswap.org/contracts/permit2/reference/allowance-transfer#approve) are the recommended method for moving tokens in mini apps. World App automatically approves tokens to Permit2, so you can bundle the Permit2 approval and your contract call in a single `sendTransaction` for a better UX.
-Expiration should always be set to 0 as the approval will be consumed in the same transaction.
+Use a short expiration so the approval remains valid when a web wallet submits the
+operations sequentially. World App revokes the approval after its atomic batch.
 
 
 Standard ERC-20 `approve()` also works if you prefer.
@@ -28,6 +29,7 @@ async function approveAndSwap(
   spender: `0x${string}`,
   amount: bigint,
 ) {
+  const expiration = Math.floor(Date.now() / 1000) + 10 * 60;
   const result = await MiniKit.sendTransaction({
     chainId: 480,
     transactions: [
@@ -54,8 +56,7 @@ async function approveAndSwap(
             token,
             spender,
             amount,
-            // Always set deadline to 0 as it will be consumed in the same transaction
-           0,
+            expiration,
           ],
         }),
       },
@@ -67,7 +68,7 @@ async function approveAndSwap(
             {
               name: "swap",
               type: "function",
-              inputs: [{ name: "amount", type: "uint256" }],
+              inputs: [{ name: "amount", type: "uint160" }],
               outputs: [],
               stateMutability: "nonpayable",
             },
@@ -104,12 +105,12 @@ contract Swap {
         permit2 = IAllowanceTransfer(_permit2);
     }
 
-    function swap(uint256 amount) external {
+    function swap(uint160 amount) external {
         // Pull tokenA from caller via Permit2 AllowanceTransfer
         permit2.transferFrom(
             msg.sender,
             address(this),
-            uint160(amount),
+            amount,
             address(tokenA)
         );
         // Send tokenB to caller
@@ -178,6 +179,7 @@ to check when the user operation is mined and get the final `transaction_hash`.
 
 <CodeGroup>
 ```tsx title="React"
+import { MiniKit } from "@worldcoin/minikit-js";
 import { useUserOperationReceipt } from "@worldcoin/minikit-react";
 import { createPublicClient, http } from "viem";
 import { worldchain } from "viem/chains";
@@ -187,13 +189,25 @@ const client = createPublicClient({
   transport: http("https://worldchain-mainnet.g.alchemy.com/public"),
 });
 
-const { poll, isLoading, reset } = useUserOperationReceipt({ client });
+export function TransactionButton() {
+  const { poll, isLoading } = useUserOperationReceipt({ client });
 
-const onClick = async () => {
-  const result = await MiniKit.sendTransaction({...});
-  const { receipt } = await poll(result.data.userOpHash);
-  // receipt contains the final transaction receipt
-};
+  const onClick = async () => {
+    const result = await MiniKit.sendTransaction({...});
+    if (result.executedWith !== "minikit") {
+      return;
+    }
+
+    const { receipt } = await poll(result.data.userOpHash);
+    console.log(receipt.transactionHash);
+  };
+
+  return (
+    <button type="button" onClick={onClick} disabled={isLoading}>
+      Send transaction
+    </button>
+  );
+}
 ```
 
 ```ts title="API"
@@ -240,7 +254,9 @@ for the full endpoint response shape.
 
 ## Fallback Behavior
 
-By default we intend for mini apps to be useable outside of World App. Fallbacks generally will not be needed for this command and you should instead follow the [migration path outlined](/mini-apps/migration/minikit-v2).
+Mini apps can also work outside World App. Follow the
+[standalone web app migration guide](/mini-apps/migration/standalone-dapp) to add
+the required wallet fallback.
 
 ## Allowlisting Contracts and Tokens
 

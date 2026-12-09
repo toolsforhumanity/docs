@@ -22,8 +22,8 @@ import {
 
 export async function sendPayment() {
   // Create a nonce in the backend to use as a reference for this payment.
-  const response = await fetch("/api/generate-nonce", { method: "POST" });
-  const { id } = await response.json();
+  const nonceResponse = await fetch("/api/generate-nonce", { method: "POST" });
+  const { id } = await nonceResponse.json();
 
   const input = {
     reference: id,
@@ -47,18 +47,28 @@ export async function sendPayment() {
     return;
   }
 
-  const response = await fetch("/api/confirm-payment", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ payload: result.data }),
-  });
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const confirmationResponse = await fetch("/api/confirm-payment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ payload: result.data }),
+    });
 
-  const confirmation = await response.json();
-  if (!response.ok || !confirmation.verified) {
-    throw new Error("Payment could not be verified");
+    if (confirmationResponse.status === 202) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      continue;
+    }
+
+    const confirmation = await confirmationResponse.json();
+    if (!confirmationResponse.ok || !confirmation.verified) {
+      throw new Error("Payment could not be verified");
+    }
+    return;
   }
+
+  throw new Error("Payment confirmation timed out");
 }
 ```
 
@@ -124,7 +134,17 @@ type RequestBody = {
 };
 
 export async function POST(req: NextRequest) {
-  const { payload } = (await req.json()) as RequestBody;
+  const body = (await req.json()) as Partial<RequestBody> | null;
+  const payload = body?.payload;
+
+  if (
+    !payload ||
+    typeof payload.reference !== "string" ||
+    typeof payload.transactionId !== "string"
+  ) {
+    return NextResponse.json({ verified: false }, { status: 400 });
+  }
+
   const expected = await getPendingPayment(payload.reference);
 
   if (!expected) {
@@ -145,10 +165,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ verified: false }, { status: 502 });
   }
 
-  const transaction = await response.json();
+  const transaction = (await response.json()) as {
+    transaction_status?: string;
+    reference?: string;
+    to?: string;
+    token?: string;
+    token_amount?: string;
+  } | null;
+
+  if (transaction?.transaction_status !== "mined") {
+    const pending = transaction?.transaction_status !== "failed";
+    return NextResponse.json(
+      { verified: false, pending },
+      { status: pending ? 202 : 400 },
+    );
+  }
+
   const verified =
-    transaction.transaction_status === "mined" &&
     transaction.reference === expected.reference &&
+    typeof transaction.to === "string" &&
     transaction.to.toLowerCase() === expected.to.toLowerCase() &&
     transaction.token === expected.token &&
     transaction.token_amount === expected.tokenAmount;

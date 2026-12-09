@@ -15,35 +15,56 @@ These two conditions must be met in order to use the microphone:
 
 ## Using the microphone
 Request permission from the user to enable microphone for your mini app with the [request permission command](/mini-apps/commands/request-permission).
-- If you receive a `world_app_permission_not_enabled` or `permission_disabled` error code, you must prompt the user to enable microphone for World App first.
+- If you receive a `permission_disabled` error code, prompt the user to enable
+  microphone access for World App first.
 This can be done by simply trying to start recording.
 - The microphone will automatically be turned off if the user closes your mini app or World App.
 
 ```tsx
   const [isMicOn, setIsMicOn] = useState(false);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  // ...
+  const stream = useRef<MediaStream | null>(null);
+  const isMicStarting = useRef(false);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      stream.current?.getTracks().forEach((track) => track.stop());
+      stream.current = null;
+    };
+  }, []);
+
   const toggleMicrophone = useCallback(async () => {
+    if (isMicStarting.current) {
+      return;
+    }
+
     if (isMicOn) {
-      // Stop microphone access
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-        setStream(null);
-      }
+      stream.current?.getTracks().forEach((track) => track.stop());
+      stream.current = null;
       setIsMicOn(false);
     } else {
-      // Start microphone access
+      isMicStarting.current = true;
       try {
         const newStream = await navigator.mediaDevices.getUserMedia({
           audio: true,
         });
-        setStream(newStream);
+
+        if (!isMounted.current) {
+          newStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        stream.current = newStream;
         setIsMicOn(true);
       } catch (error) {
         console.error('Error accessing microphone:', error);
+      } finally {
+        isMicStarting.current = false;
       }
     }
-  }, [isMicOn, stream]);
+  }, [isMicOn]);
 ```
 
 

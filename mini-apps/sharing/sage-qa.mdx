@@ -67,7 +67,10 @@ More configuration options for the component are available [below](#sagesupport-
 
 ### 4. Sage Support Link
 
-Generate your app's Support Link using the [Support Link wizard](#support-link-generator) and use it as the Support URL under **Worldcoin Developer > Mini App > Configuration > App Store > Support > Link**.
+Generate your app's Support Link in the
+[Sage Developer Dashboard](https://dev-dashboard-gamma.vercel.app) and use it as
+the Support URL under **Worldcoin Developer > Mini App > Configuration > App
+Store > Support > Link**.
 
 ### Analytics
 
@@ -182,7 +185,7 @@ This link is particularly useful for developers to use Sage as their Mini App's 
 
 The base URL to access a support chat is:
 
-`https://worldcoin.org/mini-app?app_id=app_5dee2f19cd6eef599eb6ab275a0a7523&path=/support-chat`
+`https://world.org/mini-app?app_id=app_5dee2f19cd6eef599eb6ab275a0a7523&path=/support-chat`
 
 This support link, akin to the [`SageSupport` component](#sagesupport-component), accepts and requires some parameters to be passed, in this case URL Query Parameters, for the Support Chat to work like expected.
 
@@ -196,13 +199,8 @@ This support link, akin to the [`SageSupport` component](#sagesupport-component)
 
     2. All ampersand characters (such as the one in `&path`) have to be replaced with the sequence `(amps)`.
 
-    To make this process easier, you can make use of the generator below or inside the [Sage Developer Dashboard](https://dev-dashboard-gamma.vercel.app). Any URIs outside of the `worldcoin.org/mini-app` space are not allowed.
+    Use the generator in the [Sage Developer
+    Dashboard](https://dev-dashboard-gamma.vercel.app) to format this value. Any
+    URIs outside of the `worldcoin.org/mini-app` space are not allowed.
 
 </ParamField>
-
-### Support Link Generator
-
-<Note>
-  The Support Link Generator component would be inserted here in the actual
-  implementation.
-</Note>

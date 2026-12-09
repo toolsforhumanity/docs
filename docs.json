@@ -85,6 +85,7 @@
                   "mini-apps/guidelines/app-guidelines",
                   "mini-apps/guidelines/design-guidelines",
                   "mini-apps/guidelines/policy",
+                  "mini-apps/guidelines/smart-contract-development-guidelines",
                   "mini-apps/guidelines/features-and-guidelines"
                 ]
               }
@@ -126,7 +127,8 @@
                   "mini-apps/sharing/swap-qa",
                   "mini-apps/sharing/earn-wld-qa",
                   "mini-apps/sharing/dna-qa",
-                  "mini-apps/sharing/sage-qa"
+                  "mini-apps/sharing/sage-qa",
+                  "mini-apps/sharing/world-chat-qa"
                 ]
               }
             ]

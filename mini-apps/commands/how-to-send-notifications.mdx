@@ -54,6 +54,13 @@ const response = await fetch(
     }),
   }
 );
+
+const notificationResult = await response.json();
+const failed = notificationResult.result?.filter((item) => !item.sent) ?? [];
+
+if (!response.ok || !notificationResult.success || failed.length > 0) {
+  throw new Error(`Notification delivery failed for ${failed.length} users`);
+}
 ```
 
 Each user automatically receives the notification in their preferred language.

@@ -1,35 +1,19 @@
-// /snippets/qr-code-generator.jsx
-import { useMemo, useState } from "react";
-
-/**
- * Simple QR generator for Mintlify (no external NPM deps).
- * Renders an <img> that points to a public QR service.
- * If you prefer zero external calls, swap the <img> for a <canvas>
- * and inline a tiny QR encoder instead.
- */
 export const QRCodeGenerator = (props) => {
   const {
     appId: initialAppId = "",
     hideInput = false,
-    baseUrl = "https://worldcoin.org/mini-app",
+    baseUrl = "https://world.org/mini-app",
     hideDetails = false,
   } = props || {};
-  const [appId, setAppId] = useState(initialAppId);
+  const [appId, setAppId] = React.useState(initialAppId);
 
-  const trimmed = useMemo(() => appId.trim(), [appId]);
-  const isValid = useMemo(() => /^app_[a-f0-9]+$/.test(trimmed), [trimmed]);
+  const trimmed = appId.trim();
+  const isValid = /^app_(staging_)?[a-f0-9]{32}$/.test(trimmed);
 
-  // Encode the mini-app URL with the app_id; domain is configurable via baseUrl
-  const payload = useMemo(() => {
-    if (!trimmed || !isValid) return "";
-    return `${baseUrl}?app_id=${trimmed}`;
-  }, [trimmed, isValid, baseUrl]);
+  const payload = isValid ? `${baseUrl}?app_id=${trimmed}` : "";
 
-  const qrSrc = useMemo(() => {
-    const size = "200x200";
-    const data = encodeURIComponent(payload);
-    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}&data=${data}`;
-  }, [payload]);
+  const data = encodeURIComponent(payload);
+  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${data}`;
 
   const containerGridClass = hideDetails
     ? ""

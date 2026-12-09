@@ -23,7 +23,8 @@ the recipient's username.
 curl -X POST "https://developer.worldcoin.org/api/v2/minikit/send-notification" \
     -H "Authorization: Bearer {api_key}" \
     -H "Content-Type: application/json" \
-    -d '{
+    --data @- <<'JSON'
+        {
           "app_id": "app_id",
           "wallet_addresses": ["0x123", "0x456"],
           "localisations": [
@@ -34,7 +35,8 @@ curl -X POST "https://developer.worldcoin.org/api/v2/minikit/send-notification" 
             }
           ],
           "mini_app_path": "worldapp://mini-app?app_id=[app_id]&path=[path]"
-        }'
+        }
+JSON
 ```
 </CodeGroup>
 
