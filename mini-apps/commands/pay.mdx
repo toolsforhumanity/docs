@@ -1,0 +1,219 @@
+---
+title: "Pay"
+description: "Request a payment from the user"
+"og:image": "https://raw.githubusercontent.com/toolsforhumanity/docs/main/images/docs/docs-meta.png"
+"twitter:image": "https://raw.githubusercontent.com/toolsforhumanity/docs/main/images/docs/docs-meta.png"
+---
+
+This command is an abstraction for a simple transfer. This shouldn't be used outside of World App. Pay supports WLD and all local stablecoins.
+
+## Basic Usage
+
+<CodeGroup>
+```tsx title="Example"
+import { MiniKit } from "@worldcoin/minikit-js";
+import {
+  Tokens,
+  tokenToDecimals,
+  type CommandResultByVia,
+  type MiniKitPayOptions,
+  type PayResult,
+} from "@worldcoin/minikit-js/commands";
+
+export async function sendPayment() {
+  // Create a nonce in the backend to use as a reference for this payment.
+  const nonceResponse = await fetch("/api/generate-nonce", { method: "POST" });
+  const { id } = await nonceResponse.json();
+
+  const input = {
+    reference: id,
+    to: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+    tokens: [
+      {
+        symbol: Tokens.WLD,
+        token_amount: tokenToDecimals(1, Tokens.WLD).toString(),
+      },
+    ],
+    description: "Example payment",
+    fallback: () => {
+      alert("Please complete the payment in World App to proceed.");
+    },
+  };
+
+  const result: CommandResultByVia<PayResult, PayResult, "minikit"> =
+    await MiniKit.pay(input);
+
+  if (result.executedWith !== "minikit") {
+    return;
+  }
+
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const confirmationResponse = await fetch("/api/confirm-payment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ payload: result.data }),
+    });
+
+    if (confirmationResponse.status === 202) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      continue;
+    }
+
+    const confirmation = await confirmationResponse.json();
+    if (!confirmationResponse.ok || !confirmation.verified) {
+      throw new Error("Payment could not be verified");
+    }
+    return;
+  }
+
+  throw new Error("Payment confirmation timed out");
+}
+```
+
+```ts title="Type"
+type MiniKitPayOptions = {
+  reference: string;
+  to: string;
+  tokens: {
+    symbol: Tokens;
+    token_amount: string;
+  }[];
+  description: string;
+  fallback?: () => unknown;
+};
+```
+</CodeGroup>
+
+## Result
+
+<CodeGroup>
+```ts title="Type"
+type PayResponse =
+  | {
+      executedWith: "minikit";
+      data: {
+        transactionId: string;
+        reference: string;
+        from: string;
+        chain: "worldchain";
+        timestamp: string;
+      };
+    }
+  | {
+      executedWith: "fallback";
+      data: unknown;
+    };
+```
+
+```json title="Example"
+{
+  "executedWith": "minikit",
+  "data": {
+    "transactionId": "tx_1234567890abcdef",
+    "reference": "order-123",
+    "from": "0x1234567890123456789012345678901234567890",
+    "chain": "worldchain",
+    "timestamp": "2026-03-28T18:24:00.000Z"
+  }
+}
+```
+</CodeGroup>
+
+## Backend Verification
+
+Always verify the payment on your backend before treating it as final.
+
+```ts
+import { NextRequest, NextResponse } from "next/server";
+import type { PayResult } from "@worldcoin/minikit-js/commands";
+
+type RequestBody = {
+  payload: PayResult;
+};
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json()) as Partial<RequestBody> | null;
+  const payload = body?.payload;
+
+  if (
+    !payload ||
+    typeof payload.reference !== "string" ||
+    typeof payload.transactionId !== "string"
+  ) {
+    return NextResponse.json({ verified: false }, { status: 400 });
+  }
+
+  const expected = await getPendingPayment(payload.reference);
+
+  if (!expected) {
+    return NextResponse.json({ verified: false }, { status: 404 });
+  }
+
+  const response = await fetch(
+    `https://developer.worldcoin.org/api/v2/minikit/transaction/${payload.transactionId}?app_id=${process.env.APP_ID}&type=payment`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${process.env.DEV_PORTAL_API_KEY}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    return NextResponse.json({ verified: false }, { status: 502 });
+  }
+
+  const transaction = (await response.json()) as {
+    transaction_status?: string;
+    reference?: string;
+    to?: string;
+    token?: string;
+    token_amount?: string;
+  } | null;
+
+  if (transaction?.transaction_status !== "mined") {
+    const pending = transaction?.transaction_status !== "failed";
+    return NextResponse.json(
+      { verified: false, pending },
+      { status: pending ? 202 : 400 },
+    );
+  }
+
+  const verified =
+    transaction.reference === expected.reference &&
+    typeof transaction.to === "string" &&
+    transaction.to.toLowerCase() === expected.to.toLowerCase() &&
+    transaction.token === expected.token &&
+    transaction.token_amount === expected.tokenAmount;
+
+  return NextResponse.json({ verified });
+}
+```
+
+`getPendingPayment` must load the expected recipient, token, and amount from
+your server-side order data. Never accept those values from the client.
+
+## Error Codes
+
+| Code | Meaning |
+| --- | --- |
+| `input_error` | The payment payload is invalid |
+| `user_rejected` | The user rejected the request |
+| `payment_rejected` | The user cancelled the payment |
+| `invalid_receiver` | The recipient address is invalid or not allowed |
+| `insufficient_balance` | The user does not have enough balance |
+| `transaction_failed` | The payment failed on-chain |
+| `generic_error` | Unexpected failure |
+| `user_blocked` | Payments are not available in the user's region |
+
+## Fallback Behavior
+
+Define a custom fallback in the command payload for support outside mini apps.
+
+## Preview
+
+<div className="grid justify-items-center text-center">
+  <img className="m-auto" width="300" src="/images/docs/mini-apps/commands/pay-updated.gif" alt="Pay command demo" />
+</div>
